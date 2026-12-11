@@ -1,0 +1,83 @@
+# MIRAGE — W1 FlowSpec redirect proof of concept
+#
+#   gobgp (AS65000) ── mgmt ── FRR (AS65001)        FlowSpec over eBGP
+#   attacker ── FRR:eth1                            10.9.9.0/24
+#               FRR:eth2 ── target                  10.1.10.0/24 (default VRF)
+#               FRR:eth3 ── decoy                   10.1.10.0/24 (VRF "decoy", same IPs)
+#
+# Prerequisites (once per boot / clone):
+#   sudo modprobe vrf
+#   docker build -t mirage/frr-flowspec:10.2.1 lab/images/frr-flowspec
+#
+# Engage / release the attacker:
+#   docker exec clab-mirage_lab-gobgp gobgp global rib -a ipv4-flowspec add match source 10.9.9.9/32 then redirect 65000:666
+#   docker exec clab-mirage_lab-gobgp gobgp global rib -a ipv4-flowspec del match source 10.9.9.9/32
+
+name: mirage_lab
+
+mgmt:
+  network: mirage-mgmt
+  ipv4-subnet: 172.31.100.0/24   # 172.20.20.0/24 (clab default) overlaps an existing docker network
+
+topology:
+  nodes:
+    # FlowSpec controller. Distroless image (no shell, no `ip`), so it peers over mgmt.
+    gobgp:
+      kind: linux
+      image: jauderho/gobgp:v4.12.0
+      mgmt-ipv4: 172.31.100.10
+      binds:
+        - configs/gobgp/gobgp.toml:/config/gobgp.toml:ro
+
+    # Site A edge: receives FlowSpec and installs it as PBR (ip rule + ipset/iptables).
+    FRR:
+      kind: linux
+      image: mirage/frr-flowspec:10.2.1
+      mgmt-ipv4: 172.31.100.11
+      binds:
+        - configs/frr/daemons:/etc/frr/daemons:ro
+        - configs/frr/frr.conf:/etc/frr/frr.conf
+      sysctls:
+        net.ipv4.ip_forward: 1
+        net.ipv4.conf.all.rp_filter: 0
+        net.ipv4.conf.default.rp_filter: 0
+      exec:
+        - ip link add decoy type vrf table 10
+        - ip link set decoy up
+        - ip link set eth3 master decoy
+        - ip addr add 10.9.9.1/24 dev eth1
+        - ip addr add 10.1.10.1/24 dev eth2
+        - ip addr add 10.1.10.1/24 dev eth3
+        # Return path from the decoy VRF to the attacker subnet only — nothing else leaks.
+        - ip route add 10.9.9.0/24 dev eth1 vrf decoy
+
+    target:
+      kind: linux
+      image: nicolaka/netshoot:v0.17
+      mgmt-ipv4: 172.31.100.20
+      exec:
+        - ip addr add 10.1.10.10/24 dev eth1
+        - ip route add 10.9.9.0/24 via 10.1.10.1
+
+    # Twin of target: identical IP, reachable only through VRF "decoy".
+    decoy:
+      kind: linux
+      image: nicolaka/netshoot:v0.17
+      mgmt-ipv4: 172.31.100.21
+      exec:
+        - ip addr add 10.1.10.10/24 dev eth1
+        - ip route add 10.9.9.0/24 via 10.1.10.1
+        - ip route del default   # no egress via the mgmt bridge
+
+    attacker:
+      kind: linux
+      image: nicolaka/netshoot:v0.17
+      mgmt-ipv4: 172.31.100.30
+      exec:
+        - ip addr add 10.9.9.9/24 dev eth1
+        - ip route add 10.1.10.0/24 via 10.9.9.1
+
+  links:
+    - endpoints: ["attacker:eth1", "FRR:eth1"]
+    - endpoints: ["FRR:eth2", "target:eth1"]
+    - endpoints: ["FRR:eth3", "decoy:eth1"]
