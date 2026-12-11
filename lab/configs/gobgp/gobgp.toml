@@ -1,0 +1,12 @@
+[global.config]
+  as = 65000
+  router-id = "172.31.100.10"
+
+[[neighbors]]
+  [neighbors.config]
+    neighbor-address = "172.31.100.11"
+    peer-as = 65001
+    description = "FRR site A edge"
+  [[neighbors.afi-safis]]
+    [neighbors.afi-safis.config]
+      afi-safi-name = "ipv4-flowspec"
