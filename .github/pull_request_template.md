@@ -1,5 +1,5 @@
 ## what changed
-<! -- One or two sentences. -->
+<!-- One or two sentences. -->
 
 ## why 
 <!-- which task (p1-xx / p2-xx) or ADR does this relate to? -->
