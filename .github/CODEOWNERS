@@ -1,0 +1,9 @@
+# Every change must be approved by the OTHER partner.
+# Both partners own everything; GitHub never lets you approve your own PR,
+# so the approval always comes from the other person.
+#
+# Area leads (for decisions, see ADRs):
+#   Partner 1 (d4mk123): lab/, network/, cloud/
+#   Partner 2 (meherzimalek598-dev): security/, netbox/, .github/
+
+*   @meherzimalek598-dev @d4mk123 

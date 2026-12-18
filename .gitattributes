@@ -1,0 +1,8 @@
+# Store every text file with Linux line endings (LF).
+# Routers, containers and CI run on Linux and can break on Windows CRLF.
+* text=auto eol=lf
+
+# Binary files: never touch them
+*.png binary
+*.jpg binary
+*.pcap binary
