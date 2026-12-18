@@ -1,1 +1,17 @@
 lab/clab-*/
+
+# Secrets: never in Git
+.secrets/
+.env
+*.key
+*.pem
+
+# OpenTofu / Terraform state (can contain secrets)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Python
+__pycache__/
+.venv/
